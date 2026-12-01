@@ -1,1 +1,281 @@
 
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Estadística Aplicada</title>
+
+    <!-- Bulma CSS -->
+    <link rel="stylesheet"
+          href="https://cdn.jsdelivr.net/npm/bulma@1.0.2/css/bulma.min.css">
+</head>
+
+<body class="has-background-light">
+
+<section class="section">
+<div class="container">
+
+    <h1 class="title has-text-centered">
+        Estadística Aplicada
+    </h1>
+
+    <p class="subtitle has-text-centered">
+        Sistema de consulta de calificaciones
+    </p>
+
+    <!-- LOGIN -->
+    <div class="box" id="panelLogin">
+
+        <h2 class="title is-4">Iniciar sesión</h2>
+
+        <div class="field">
+            <label class="label">Correo electrónico</label>
+            <div class="control">
+                <input class="input" type="email" id="email"
+                       placeholder="Ingrese su correo">
+            </div>
+        </div>
+
+        <div class="field">
+            <label class="label">Contraseña</label>
+            <div class="control">
+                <input class="input" type="password" id="psw"
+                       placeholder="Ingrese su contraseña">
+            </div>
+        </div>
+
+        <button class="button is-link is-fullwidth" onclick="login()">
+            Iniciar sesión
+        </button>
+
+        <p class="has-text-danger mt-3" id="errorLogin"></p>
+
+    </div>
+
+    <!-- PANEL PRINCIPAL -->
+    <div id="panelDatos" style="display:none">
+
+        <div class="box">
+            <div class="level">
+                <div class="level-left">
+                    <div>
+                        <p class="heading">Usuario autenticado</p>
+                        <p class="title is-5" id="nombreUsuario"></p>
+                        <p id="correoUsuario"></p>
+                    </div>
+                </div>
+
+                <div class="level-right">
+                    <button class="button is-danger is-light"
+                            onclick="cerrarSesion()">
+                        Cerrar sesión
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- PROMEDIO -->
+        <div class="box has-text-centered">
+            <p class="heading">Promedio obtenido</p>
+            <p class="title is-1 has-text-link" id="promedio">--</p>
+        </div>
+
+        <!-- NOTAS -->
+        <div class="box">
+            <h2 class="title is-4">Calificaciones</h2>
+
+            <div class="table-container">
+                <table class="table is-fullwidth is-striped">
+                    <thead>
+                        <tr>
+                            <th>Unidad</th>
+                            <th>Nota</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Unidad I</td>
+                            <td id="nota1">--</td>
+                        </tr>
+                        <tr>
+                            <td>Unidad II</td>
+                            <td id="nota2">--</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="columns">
+                <div class="column">
+                    <p class="heading">Nivel de logro</p>
+                    <span class="tag is-info is-medium" id="nivel">
+                        --
+                    </span>
+                </div>
+
+                <div class="column">
+                    <p class="heading">Percentil</p>
+                    <p class="title is-5" id="percentil">--</p>
+                </div>
+            </div>
+
+            <div class="notification is-light mt-3">
+                <strong>Observación:</strong>
+                <p id="obsv">--</p>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+</section>
+
+<script>
+
+// =====================================
+// CONFIGURACION
+// =====================================
+
+const baseUrl = "https://academico-nine.vercel.app";
+
+let token = "";
+
+// =====================================
+// FUNCION PARA INICIAR SESION
+// =====================================
+
+async function login() {
+
+    const email = document.getElementById("email").value;
+    const psw = document.getElementById("psw").value;
+
+    document.getElementById("errorLogin").textContent = "";
+
+    try {
+
+        const respuesta = await fetch(`${baseUrl}/login`, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                email: email,
+                psw: psw
+            })
+        });
+
+        const datos = await respuesta.json();
+
+        if (!respuesta.ok) {
+            throw new Error(datos.detail || "Error al iniciar sesión");
+        }
+
+        token = datos.access_token;
+
+        document.getElementById("panelLogin").style.display = "none";
+        document.getElementById("panelDatos").style.display = "block";
+
+        await consultarDatos();
+
+    } catch (error) {
+
+        document.getElementById("errorLogin").textContent = error.message;
+
+    }
+}
+
+// =====================================
+// FUNCION PARA CONSUMIR LOS ENDPOINTS
+// =====================================
+
+async function consultarDatos() {
+
+    const headers = {
+        "Authorization": `Bearer ${token}`
+    };
+
+    try {
+
+        // Consultar datos del usuario
+        const rUsuario = await fetch(`${baseUrl}/mi-usuario`, {
+            headers: headers
+        });
+
+        const usuario = await rUsuario.json();
+
+        if (!rUsuario.ok) {
+            throw new Error(usuario.detail || "Error al consultar usuario");
+        }
+
+        document.getElementById("nombreUsuario").textContent =
+            usuario.Nombres + " " + usuario.Apellidos;
+
+        document.getElementById("correoUsuario").textContent =
+            usuario.email;
+
+
+        // Consultar promedio
+        const rPromedio = await fetch(`${baseUrl}/mi-promedio`, {
+            headers: headers
+        });
+
+        const promedio = await rPromedio.json();
+
+        if (!rPromedio.ok) {
+            throw new Error(promedio.detail || "Error al consultar promedio");
+        }
+
+        document.getElementById("promedio").textContent =
+            promedio.promedio;
+
+
+        // Consultar notas
+        const rNotas = await fetch(`${baseUrl}/mis-notas`, {
+            headers: headers
+        });
+
+        const notas = await rNotas.json();
+
+        if (!rNotas.ok) {
+            throw new Error(notas.detail || "Error al consultar notas");
+        }
+
+        document.getElementById("nota1").textContent = notas.U_I;
+        document.getElementById("nota2").textContent = notas.U_II;
+        document.getElementById("nivel").textContent = notas.nivel;
+        document.getElementById("obsv").textContent = notas.obsv;
+        document.getElementById("percentil").textContent =
+            notas.percentil;
+
+    } catch (error) {
+
+        alert(error.message);
+        cerrarSesion();
+
+    }
+}
+
+// =====================================
+// CERRAR SESION
+// =====================================
+
+function cerrarSesion() {
+
+    token = "";
+
+    document.getElementById("panelLogin").style.display = "block";
+    document.getElementById("panelDatos").style.display = "none";
+
+    document.getElementById("email").value = "";
+    document.getElementById("psw").value = "";
+
+    document.getElementById("errorLogin").textContent = "";
+
+}
+
+</script>
+
+</body>
+</html>
+
